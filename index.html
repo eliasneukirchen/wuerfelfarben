@@ -1,0 +1,1405 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Würfelfarben</title>
+
+<!-- PWA Manifest -->
+<link rel="manifest" href="manifest.json">
+
+<!-- iOS / Safari PWA -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Würfelfarben">
+<link rel="apple-touch-icon" href="icon-192.png">
+
+<!-- Theme & description -->
+<meta name="theme-color" content="#5C3D2E">
+<meta name="description" content="Strategisches Würfel-Brettspiel für 2–4 Spieler">
+<meta name="mobile-web-app-capable" content="yes">
+
+<!-- Splash screen color for iOS -->
+<meta name="msapplication-TileColor" content="#5C3D2E">
+<meta name="msapplication-TileImage" content="icon-192.png">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@400;500;600&display=swap');
+:root {
+  --wood-dark:#5C3D2E; --wood-mid:#8B5E3C; --wood-light:#C49A6C;
+  --felt:#2D4A3E; --cream:#F5ECD7; --cream-dim:#E8D9BF;
+  --p1:#E05A2B; --p2:#3B82C4; --p3:#2EAA5E; --p4:#C44BBF;
+  --empty:#4A6B5C; --shadow:rgba(0,0,0,0.35);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--wood-dark);background-image:repeating-linear-gradient(90deg,transparent,transparent 60px,rgba(0,0,0,.04) 60px,rgba(0,0,0,.04) 61px),repeating-linear-gradient(0deg,transparent,transparent 60px,rgba(0,0,0,.04) 60px,rgba(0,0,0,.04) 61px);min-height:100vh;min-height:-webkit-fill-available;font-family:'Inter',sans-serif;color:var(--cream);display:flex;flex-direction:column;align-items:center;padding:16px;padding-top:max(16px, env(safe-area-inset-top));padding-bottom:max(16px, env(safe-area-inset-bottom));padding-left:max(16px, env(safe-area-inset-left));padding-right:max(16px, env(safe-area-inset-right));}
+h1{font-family:'Playfair Display',serif;font-size:clamp(1.4rem,3vw,2rem);color:var(--cream);text-shadow:2px 3px 6px var(--shadow);margin-bottom:2px;}
+.subtitle{font-size:.75rem;color:var(--wood-light);letter-spacing:.08em;text-transform:uppercase;margin-bottom:14px;}
+.game-wrap{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;justify-content:center;width:100%;max-width:1100px;}
+
+/* BOARD */
+.board-frame{background:var(--wood-mid);border-radius:12px;padding:12px;box-shadow:0 8px 32px var(--shadow);position:relative;flex-shrink:0;}
+.board-felt{background:var(--felt);border-radius:8px;padding:8px;box-shadow:inset 0 2px 8px rgba(0,0,0,.4);}
+#board{display:grid;gap:2px;}
+.cell{width:36px;height:36px;border-radius:4px;cursor:pointer;transition:transform .1s,filter .1s;position:relative;}
+.cell.inactive{background:transparent;pointer-events:none;}
+.cell.active{background:var(--empty);box-shadow:inset 0 1px 0 rgba(255,255,255,.1);}
+.cell.p1{background:var(--p1)} .cell.p2{background:var(--p2)} .cell.p3{background:var(--p3)} .cell.p4{background:var(--p4)}
+.cell.active:hover{filter:brightness(1.35);transform:scale(1.1);}
+.cell.selected{outline:3px solid var(--cream);outline-offset:-2px;transform:scale(1.12);z-index:2;}
+.cell.highlight{animation:pulse .5s ease-out forwards;}
+.cell.blocked{background:#2a1a0e !important;cursor:not-allowed;}
+.cell.blocked::after{content:'🔒';font-size:11px;position:absolute;inset:0;display:flex;align-items:center;justify-content:center;}
+.cell.reserve{background:#3a3a2a !important;cursor:not-allowed;}
+.cell.reserve::after{content:'⚔️';font-size:10px;position:absolute;inset:0;display:flex;align-items:center;justify-content:center;}
+@keyframes pulse{0%{filter:brightness(1.8);transform:scale(1.2)}100%{filter:brightness(1);transform:scale(1)}}
+
+/* STATUS */
+#board-status{font-size:.78rem;color:var(--cream-dim);text-align:center;margin-top:6px;min-height:18px;line-height:1.4;}
+#board-status strong{color:var(--cream);}
+#pip-row{display:flex;gap:4px;justify-content:center;margin-top:6px;min-height:12px;}
+.pip{width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.15);border:1.5px solid rgba(255,255,255,.2);transition:background .15s;}
+.pip.p0{background:var(--p1);border-color:var(--p1)} .pip.p1{background:var(--p2);border-color:var(--p2)}
+.pip.p2{background:var(--p3);border-color:var(--p3)} .pip.p3{background:var(--p4);border-color:var(--p4)}
+
+/* FLOATING DICE BTN */
+#open-dice-btn{position:absolute;bottom:36px;right:10px;background:var(--wood-dark);color:var(--cream);border:none;border-radius:50%;width:48px;height:48px;font-size:1.5rem;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;transition:filter .15s,transform .1s;z-index:10;}
+#open-dice-btn:hover{filter:brightness(1.3);transform:scale(1.08)}
+#open-dice-btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+
+/* SIDEBAR */
+.sidebar{display:flex;flex-direction:column;gap:12px;min-width:190px;max-width:210px;}
+.panel{background:var(--wood-mid);border-radius:10px;padding:12px 14px;box-shadow:0 4px 16px var(--shadow);}
+.panel-title{font-size:.65rem;letter-spacing:.1em;text-transform:uppercase;color:var(--wood-light);margin-bottom:8px;}
+.player-row{display:flex;align-items:center;gap:8px;padding:6px 7px;border-radius:7px;margin-bottom:4px;transition:background .2s;}
+.player-row.active-player{background:rgba(255,255,255,.1);}
+.player-dot{width:16px;height:16px;border-radius:50%;flex-shrink:0;}
+.player-name{font-size:.82rem;font-weight:600;flex:1;}
+.player-score{font-size:.95rem;font-weight:700;}
+.turn-arrow{font-size:.85rem;}
+.ai-badge{font-size:.58rem;background:var(--felt);color:var(--cream-dim);border-radius:4px;padding:1px 4px;font-weight:700;}
+.diff-btns{display:flex;gap:5px;flex-wrap:wrap;}
+.diff-btn{flex:1;background:var(--wood-dark);color:var(--cream-dim);border:none;border-radius:6px;padding:6px 3px;font-size:.74rem;font-weight:600;cursor:pointer;transition:background .15s,color .15s;}
+.diff-btn.active,.diff-btn:hover{background:var(--wood-light);color:var(--wood-dark);}
+.ai-toggle{display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none;font-size:.82rem;font-weight:600;margin-bottom:7px;}
+.ai-toggle input{display:none;}
+.toggle-track{width:32px;height:17px;border-radius:9px;background:var(--wood-dark);position:relative;transition:background .2s;flex-shrink:0;}
+.toggle-track::after{content:'';position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:var(--cream-dim);transition:transform .2s,background .2s;}
+.ai-toggle input:checked + .toggle-track{background:#2EAA5E;}
+.ai-toggle input:checked + .toggle-track::after{transform:translateX(15px);background:#fff;}
+#shape-btn{width:100%;background:var(--felt);color:var(--cream);border:none;border-radius:8px;padding:8px 10px;font-family:'Inter',sans-serif;font-size:.8rem;font-weight:600;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.35);transition:filter .12s,transform .1s;}
+#shape-btn:hover{filter:brightness(1.2)} #shape-btn:active{transform:translateY(2px)}
+#shape-name{font-size:.68rem;color:var(--wood-light);text-align:center;margin-top:4px;}
+
+/* HAND CARDS */
+.hand-area{margin-top:4px;}
+.hand-cards{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px;}
+.action-card{
+  background:linear-gradient(135deg,#2a3a2a,#1a4a1a);
+  border:1.5px solid #3a8a3a;
+  border-radius:8px;padding:5px 7px;cursor:pointer;
+  font-size:.68rem;line-height:1.3;color:var(--cream);
+  max-width:85px;text-align:center;
+  transition:transform .15s,filter .15s,box-shadow .15s;
+  position:relative;
+}
+.action-card:hover{transform:translateY(-3px) scale(1.05);filter:brightness(1.2);box-shadow:0 6px 16px rgba(0,0,0,.4);}
+.action-card.negative{background:linear-gradient(135deg,#3a2a1a,#4a2a0a);border-color:#8a5a2a;}
+.action-card .card-icon{font-size:1.1rem;display:block;margin-bottom:2px;}
+.action-card.selected-card{outline:2px solid #f0c040;box-shadow:0 0 10px rgba(240,192,64,.5);}
+.no-cards{font-size:.72rem;color:var(--wood-light);font-style:italic;}
+
+/* STATUS BADGES */
+.status-badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;}
+.badge{font-size:.65rem;padding:2px 6px;border-radius:10px;font-weight:600;}
+.badge.frozen{background:#3b82c4;color:#fff;}
+.badge.halved{background:#c44bbf;color:#fff;}
+.badge.reserve-active{background:#8a5a2a;color:#fff;}
+
+/* DICE POPUP */
+#dice-popup{display:none;position:fixed;inset:0;z-index:200;align-items:center;justify-content:center;background:rgba(0,0,0,.55);backdrop-filter:blur(2px);}
+#dice-popup.show{display:flex;}
+.dice-popup-box{background:var(--wood-mid);border-radius:20px;padding:24px 28px 20px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.7);min-width:210px;animation:popIn .22s cubic-bezier(.34,1.56,.64,1);}
+@keyframes popIn{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes roll{0%{transform:rotate(0) scale(1)}20%{transform:rotate(-18deg) scale(1.12)}40%{transform:rotate(22deg) scale(.94)}60%{transform:rotate(-12deg) scale(1.06)}80%{transform:rotate(6deg) scale(1)}100%{transform:rotate(0) scale(1)}}
+.dice-popup-player{font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--wood-light);margin-bottom:8px;}
+#popup-dice{width:80px;height:80px;background:var(--cream);border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:3.2rem;box-shadow:0 5px 0 var(--wood-dark),0 8px 20px rgba(0,0,0,.5);user-select:none;color:#2a1a0e;margin:0 auto 14px;}
+#popup-dice.rolling{animation:roll .55s ease-out;}
+#popup-roll-btn{background:var(--wood-dark);color:var(--cream);border:none;border-radius:10px;padding:10px 24px;font-family:'Inter',sans-serif;font-size:.9rem;font-weight:700;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.4);width:100%;transition:transform .1s,filter .1s;}
+#popup-roll-btn:hover{filter:brightness(1.2)} #popup-roll-btn:active{transform:translateY(3px)}
+#popup-roll-btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+.dice-popup-hint{font-size:.75rem;color:var(--cream-dim);margin-top:10px;line-height:1.5;min-height:18px;}
+.dice-popup-hint strong{color:var(--cream);}
+
+/* THINKING */
+.thinking-dots span{display:inline-block;animation:blink 1.2s infinite;font-size:1rem;}
+.thinking-dots span:nth-child(2){animation-delay:.2s} .thinking-dots span:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.15}40%{opacity:1}}
+
+/* EVENT POPUP */
+#event-popup{display:none;position:fixed;inset:0;z-index:250;align-items:center;justify-content:center;background:rgba(0,0,0,.65);}
+#event-popup.show{display:flex;}
+.event-popup-box{background:linear-gradient(135deg,#2a1a0e,#4a2e18);border:2px solid #f0c040;border-radius:20px;padding:26px 24px 20px;text-align:center;box-shadow:0 0 40px rgba(240,192,64,.3),0 20px 60px rgba(0,0,0,.7);max-width:290px;width:90%;animation:popIn .3s cubic-bezier(.34,1.56,.64,1);}
+.event-icon{font-size:2.6rem;margin-bottom:6px;display:block;}
+.event-title{font-family:'Playfair Display',serif;font-size:1.2rem;color:#f0c040;margin-bottom:6px;}
+.event-desc{font-size:.82rem;color:var(--cream-dim);line-height:1.5;margin-bottom:16px;}
+.event-btn{background:#f0c040;color:#2a1a0e;border:none;border-radius:10px;padding:9px 26px;font-family:'Inter',sans-serif;font-size:.9rem;font-weight:700;cursor:pointer;}
+.event-btn:hover{filter:brightness(1.1)}
+
+/* CARD PICK POPUP */
+#card-popup{display:none;position:fixed;inset:0;z-index:260;align-items:center;justify-content:center;background:rgba(0,0,0,.7);}
+#card-popup.show{display:flex;}
+.card-popup-box{background:var(--wood-mid);border-radius:16px;padding:20px;max-width:340px;width:94%;box-shadow:0 20px 60px rgba(0,0,0,.7);animation:popIn .25s cubic-bezier(.34,1.56,.64,1);}
+.card-popup-title{font-family:'Playfair Display',serif;font-size:1.1rem;margin-bottom:12px;text-align:center;}
+.card-grid{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:14px;}
+.card-choice{background:linear-gradient(135deg,#2a3a2a,#1a4a1a);border:1.5px solid #3a8a3a;border-radius:10px;padding:10px 8px;cursor:pointer;font-size:.75rem;color:var(--cream);text-align:center;width:90px;transition:transform .15s,filter .15s;}
+.card-choice:hover{transform:scale(1.05);filter:brightness(1.2);}
+.card-choice .cc-icon{font-size:1.4rem;display:block;margin-bottom:4px;}
+.card-choice.negative-card{background:linear-gradient(135deg,#3a2a1a,#4a2a0a);border-color:#8a5a2a;}
+
+/* WIN MODAL */
+#modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:300;align-items:center;justify-content:center;}
+#modal.show{display:flex;}
+.modal-box{background:var(--wood-mid);border-radius:16px;padding:28px 24px;text-align:center;max-width:320px;width:90%;box-shadow:0 16px 48px rgba(0,0,0,.6);}
+.modal-box h2{font-family:'Playfair Display',serif;font-size:1.7rem;margin-bottom:10px;}
+.modal-box p{color:var(--cream-dim);margin-bottom:18px;font-size:.88rem;line-height:1.6;}
+.modal-box button{background:var(--wood-dark);color:var(--cream);border:none;border-radius:8px;padding:10px 26px;font-family:'Inter',sans-serif;font-size:.9rem;font-weight:600;cursor:pointer;}
+.modal-box button:hover{filter:brightness(1.2)}
+
+/* TARGET OVERLAY for swap/reserve */
+.cell.target-hint{filter:brightness(1.5);animation:targetPulse 1s infinite alternate;}
+@keyframes targetPulse{from{filter:brightness(1.2)}to{filter:brightness(1.7)}}
+
+@media(max-width:600px){.cell{width:28px;height:28px;}.sidebar{max-width:100%;min-width:100%;}}
+</style>
+</head>
+<body>
+<h1>Würfelfarben</h1>
+<p class="subtitle">Brettspiel · 2–4 Spieler</p>
+<div class="game-wrap">
+  <div class="board-frame">
+    <div class="board-felt"><div id="board"></div></div>
+    <div id="pip-row"></div>
+    <div id="board-status">Drücke 🎲 zum Starten.</div>
+    <button id="open-dice-btn" onclick="openDicePopup()">🎲</button>
+  </div>
+  <div class="sidebar">
+    <div class="panel">
+      <div class="panel-title">Virtueller Gegner</div>
+      <label class="ai-toggle"><input type="checkbox" id="ai-toggle-input" checked onchange="toggleAI(this.checked)"><div class="toggle-track"></div>🤖 KI aktiv (Blau)</label>
+      <div id="ai-level-wrap"><div class="diff-btns">
+        <button class="diff-btn" id="ai-easy" onclick="setAiLevel('easy')">Leicht</button>
+        <button class="diff-btn active" id="ai-medium" onclick="setAiLevel('medium')">Mittel</button>
+        <button class="diff-btn" id="ai-hard" onclick="setAiLevel('hard')">Schwer</button>
+      </div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Spielfeld</div>
+      <button id="shape-btn" onclick="generateNewShape()">🔀 Neues Feld</button>
+      <div id="shape-name"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Größe</div>
+      <div class="diff-btns">
+        <button class="diff-btn" onclick="setSize('small',this)">Klein</button>
+        <button class="diff-btn active" onclick="setSize('medium',this)">Mittel</button>
+        <button class="diff-btn" onclick="setSize('large',this)">Groß</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Anzahl Spieler</div>
+      <div class="diff-btns">
+        <button class="diff-btn active" id="p2btn" onclick="setPlayers(2)">2</button>
+        <button class="diff-btn" id="p3btn" onclick="setPlayers(3)">3</button>
+        <button class="diff-btn" id="p4btn" onclick="setPlayers(4)">4</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Spieler</div>
+      <div id="players-list"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Aktionskarten</div>
+      <div class="hand-area"><div id="hand-cards" class="hand-cards"></div></div>
+      <div class="status-badges" id="status-badges"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Ereignisse</div>
+      <div style="font-size:.7rem;color:var(--cream-dim);line-height:1.6;">
+        🎁 +2 Bonus · 🎲 Nochmal · ⭐ Extra-Feld<br>
+        💨 2 eigene frei · ⏭️ Nächster aus<br>
+        🔄 2 Felder stehlen · 💥 Chaos<br>
+        🃏 Aktionskarte spielen · 🎴 Karte ziehen
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DICE POPUP -->
+<div id="dice-popup">
+  <div class="dice-popup-box">
+    <div class="dice-popup-player" id="popup-player-label">Rot ist dran</div>
+    <div id="popup-dice">⚀</div>
+    <button id="popup-roll-btn" onclick="rollDice()">🎲 Würfeln</button>
+    <div class="dice-popup-hint" id="popup-hint"></div>
+  </div>
+</div>
+
+<!-- EVENT POPUP -->
+<div id="event-popup">
+  <div class="event-popup-box">
+    <span class="event-icon" id="ev-icon">✨</span>
+    <div class="event-title" id="ev-title">Ereignis!</div>
+    <div class="event-desc" id="ev-desc"></div>
+    <button class="event-btn" onclick="closeEventPopup()">OK</button>
+  </div>
+</div>
+
+<!-- CARD PICK POPUP (draw a card) -->
+<div id="card-popup">
+  <div class="card-popup-box">
+    <div class="card-popup-title" id="card-popup-title">Wähle eine Karte</div>
+    <div class="card-grid" id="card-grid"></div>
+    <button class="event-btn" style="width:100%" onclick="closeCardPopup()">Abbrechen</button>
+  </div>
+</div>
+
+<!-- WIN MODAL -->
+<div id="modal">
+  <div class="modal-box">
+    <h2 id="modal-title">🏆 Gewonnen!</h2>
+    <p id="modal-text"></p>
+    <button onclick="newGame()">Neues Spiel</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// CONFIG
+// ═══════════════════════════════════════════════════════
+var DICE_FACES=['⚀','⚁','⚂','⚃','⚄','⚅'];
+var PLAYER_COLORS=['p1','p2','p3','p4'];
+var PLAYER_HEX=['#E05A2B','#3B82C4','#2EAA5E','#C44BBF'];
+var PLAYER_NAMES=['Rot','Blau','Grün','Lila'];
+
+// SIZE CONFIG
+var SIZE_CONFIG={
+  small: {cols:12,rows:10,fillRatio:0.62},
+  medium:{cols:16,rows:13,fillRatio:0.60},
+  large: {cols:20,rows:16,fillRatio:0.58}
+};
+var currentSize='medium';
+
+// ═══════════════════════════════════════════════════════
+// ACTION CARDS
+// ═══════════════════════════════════════════════════════
+var ALL_ACTION_CARDS=[
+  {id:'no_all',    icon:'🎯', name:'Nicht alle Augen',   desc:'Du musst nicht alle gewürfelten Felder legen – wähle frei wie viele.',    negative:false},
+  {id:'no_adj',    icon:'🌀', name:'Kein Zusammenhang',  desc:'Deine Felder müssen nicht zusammenhängen – platziere sie frei.',          negative:false},
+  {id:'reroll',    icon:'🎲', name:'Nochmal würfeln',    desc:'Würfle nochmal und lege die neue Augenzahl.',                             negative:false},
+  {id:'double',    icon:'✌️', name:'Verdopplung',        desc:'Würfle nochmal – deine Augenzahl wird verdoppelt.',                       negative:false},
+  {id:'freeze',    icon:'❄️', name:'Einfrieren',         desc:'Ein Gegner deiner Wahl setzt die nächste Runde aus.',                    negative:true},
+  {id:'free_opp',  icon:'🔓', name:'Gebiet freigeben',   desc:'Ein Gegner verliert 3 seiner Felder.',                                   negative:true},
+  {id:'reserve',   icon:'⚔️', name:'Reservezone',        desc:'Blockiere 4 zusammenhängende Felder für 2 Runden nur für dich.',         negative:false},
+  {id:'halve_opp', icon:'✂️', name:'Halbierung',         desc:'Ein Gegner legt in der nächsten Runde nur die halbe Augenzahl (aufrunden).',negative:true},
+  {id:'swap',      icon:'🔄', name:'Gebiets-Tausch',     desc:'Tausche alle deine Felder mit denen eines Gegners.',                    negative:true},
+];
+
+// ═══════════════════════════════════════════════════════
+// EVENTS
+// ═══════════════════════════════════════════════════════
+var EVENTS=[
+  {id:'bonus1',    icon:'🎁', title:'+1 Bonusfeld!',        desc:'Du erhältst 1 zusätzliches Feld.'},
+  {id:'bonus2',    icon:'🎁', title:'+2 Bonusfelder!',       desc:'Du erhältst 2 zusätzliche Felder.'},
+  {id:'bonus3',    icon:'🎁', title:'+3 Bonusfelder!',       desc:'Du erhältst 3 zusätzliche Felder.'},
+  {id:'bonus4',    icon:'🎁', title:'+4 Bonusfelder!',       desc:'Du erhältst 4 zusätzliche Felder.'},
+  {id:'reroll',    icon:'🎲', title:'Nochmal würfeln!',      desc:'Würfle sofort erneut und lege die Felder.'},
+  {id:'extra1',    icon:'⭐', title:'Extra-Feld!',           desc:'Wähle 1 beliebiges freies Feld als Bonus.'},
+  {id:'lose2own',  icon:'💨', title:'Verlust!',              desc:'2 deiner Felder werden freigegeben.'},
+  {id:'skip_next', icon:'⏭️', title:'Aussetzrunde!',         desc:'Der nächste Spieler setzt aus.'},
+  {id:'steal2',    icon:'🔄', title:'Angriff!',              desc:'2 Gegnerfelder werden zu deinen.'},
+  {id:'chaos',     icon:'💥', title:'Chaos!',                desc:'Alle verlieren 2 Felder, 2 werden blockiert.'},
+  {id:'play_card', icon:'🃏', title:'Aktionskarte!',         desc:'Wähle eine Aktionskarte und setze sie sofort ein.'},
+  {id:'draw_card', icon:'🎴', title:'Karte ziehen!',         desc:'Du erhältst eine neue Aktionskarte.'},
+];
+
+// ═══════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════
+var grid=[],eventGrid=[],blockedGrid=[],reserveGrid=[];
+var cols,rows;
+var currentMask=[];
+var currentPlayer=0,diceValue=0,hasRolled=false,selected=[];
+var scores=[],numPlayers=2;
+var skipNextPlayer=false;
+var pendingEventCallback=null;
+var extraFieldMode=false,bonusFieldsLeft=0;
+var aiEnabled=true,aiLevel='medium';
+var AI_PLAYER_IDX=1;
+
+// Per-player card hands & status effects
+var playerHands=[]; // array of arrays of card-ids
+var frozenPlayers=[];    // {player,rounds}
+var halvedPlayers=[];    // {player,rounds}
+var reserveOwner=-1,reserveRoundsLeft=0;
+
+// Active card being played
+var activeCard=null;
+var queuedCard=null;  // card queued via play_card event field, activates next turn
+var swapTargetMode=false,freezeTargetMode=false,halveTargetMode=false,freeOppTargetMode=false;
+
+// ═══════════════════════════════════════════════════════
+// AMORPHIC SHAPE GENERATOR
+// ═══════════════════════════════════════════════════════
+function generateMask(c,r,fillRatio){
+  var mask=[];
+  for(var i=0;i<r;i++){mask[i]=[];for(var j=0;j<c;j++)mask[i][j]=0;}
+  // start from a random center seed, grow with cellular-automaton style
+  var cx=Math.floor(c/2)+Math.floor((Math.random()-.5)*4);
+  var cy=Math.floor(r/2)+Math.floor((Math.random()-.5)*3);
+  mask[cy][cx]=1;
+  var active=[{r:cy,c:cx}];
+  var dirs=[{r:-1,c:0},{r:1,c:0},{r:0,c:-1},{r:0,c:1},{r:-1,c:-1},{r:-1,c:1},{r:1,c:-1},{r:1,c:1}];
+  var target=Math.floor(c*r*fillRatio);
+  var filled=1;
+  // biased random walk expansion
+  while(filled<target&&active.length>0){
+    // pick random active cell
+    var idx=Math.floor(Math.random()*active.length);
+    var cur=active[idx];
+    // shuffle dirs
+    var sdirs=dirs.slice().sort(function(){return Math.random()-.5;});
+    var expanded=false;
+    for(var d=0;d<sdirs.length;d++){
+      var nr=cur.r+sdirs[d].r,nc=cur.c+sdirs[d].c;
+      if(nr<1&&nr>0) continue; // border padding
+      if(nr<0||nr>=r||nc<0||nc>=c) continue;
+      if(mask[nr][nc]===0&&Math.random()<0.7){
+        mask[nr][nc]=1; active.push({r:nr,c:nc}); filled++; expanded=true; break;
+      }
+    }
+    if(!expanded) active.splice(idx,1);
+  }
+  // enforce 1-cell border: clear edge rows/cols
+  for(var rr=0;rr<r;rr++){mask[rr][0]=0;mask[rr][c-1]=0;}
+  for(var cc=0;cc<c;cc++){mask[0][cc]=0;mask[r-1][cc]=0;}
+  // connectivity check – keep only largest connected region
+  mask=keepLargestRegion(mask,r,c);
+  // smooth: remove isolated single cells
+  for(var i2=1;i2<r-1;i2++){
+    for(var j2=1;j2<c-1;j2++){
+      if(mask[i2][j2]===1){
+        var nb=0;
+        var d4=[{r:-1,c:0},{r:1,c:0},{r:0,c:-1},{r:0,c:1}];
+        d4.forEach(function(d){if(mask[i2+d.r]&&mask[i2+d.r][j2+d.c]===1)nb++;});
+        if(nb===0) mask[i2][j2]=0;
+      }
+    }
+  }
+  return mask;
+}
+
+function keepLargestRegion(mask,r,c){
+  var visited=[];
+  for(var i=0;i<r;i++){visited[i]=[];for(var j=0;j<c;j++)visited[i][j]=false;}
+  var regions=[];
+  var d4=[{r:-1,c:0},{r:1,c:0},{r:0,c:-1},{r:0,c:1}];
+  for(var ri=0;ri<r;ri++){
+    for(var ci=0;ci<c;ci++){
+      if(mask[ri][ci]===1&&!visited[ri][ci]){
+        var queue=[{r:ri,c:ci}];visited[ri][ci]=true;var cells=[{r:ri,c:ci}];
+        while(queue.length){
+          var cur=queue.shift();
+          d4.forEach(function(d){var nr=cur.r+d.r,nc=cur.c+d.c;
+            if(nr>=0&&nr<r&&nc>=0&&nc<c&&mask[nr][nc]===1&&!visited[nr][nc]){
+              visited[nr][nc]=true;queue.push({r:nr,c:nc});cells.push({r:nr,c:nc});
+            }
+          });
+        }
+        regions.push(cells);
+      }
+    }
+  }
+  if(!regions.length) return mask;
+  regions.sort(function(a,b){return b.length-a.length;});
+  var newMask=[];
+  for(var i=0;i<r;i++){newMask[i]=[];for(var j=0;j<c;j++)newMask[i][j]=0;}
+  regions[0].forEach(function(pos){newMask[pos.r][pos.c]=1;});
+  return newMask;
+}
+
+function generateNewShape(){
+  var cfg=SIZE_CONFIG[currentSize];
+  cols=cfg.cols; rows=cfg.rows;
+  currentMask=generateMask(cols,rows,cfg.fillRatio);
+  var name=randomShapeName();
+  var el=document.getElementById('shape-name'); if(el) el.textContent=name;
+  newGame(true);
+}
+
+var SHAPE_NAMES=['Nebula','Archipel','Delta','Savanne','Koralle','Mäander','Taiga','Fjord','Atoll','Steppe','Lagune','Tundra','Wadi','Plateau'];
+var lastShapeIdx=-1;
+function randomShapeName(){var i;do{i=Math.floor(Math.random()*SHAPE_NAMES.length);}while(i===lastShapeIdx);lastShapeIdx=i;return SHAPE_NAMES[i];}
+
+// ═══════════════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════════════
+function setStatus(html){var el=document.getElementById('board-status');if(el)el.innerHTML=html;}
+function updatePips(){
+  var row=document.getElementById('pip-row');if(!row)return;row.innerHTML='';
+  if(!hasRolled&&bonusFieldsLeft===0&&!extraFieldMode)return;
+  var total=extraFieldMode?1:(bonusFieldsLeft>0?bonusFieldsLeft:diceValue);
+  for(var i=0;i<total;i++){var pip=document.createElement('div');pip.className='pip'+(i<selected.length?' p'+currentPlayer:'');row.appendChild(pip);}
+}
+
+function drawCard(){
+  var pool=ALL_ACTION_CARDS.slice();
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+function getCardById(id){return ALL_ACTION_CARDS.find(function(c){return c.id===id;});}
+
+function renderHand(){
+  var el=document.getElementById('hand-cards');if(!el)return;
+  el.innerHTML='';
+  var hand=playerHands[currentPlayer]||[];
+  if(hand.length===0){el.innerHTML='<span class="no-cards">Keine Karten</span>';return;}
+  hand.forEach(function(cardId,idx){
+    var card=getCardById(cardId);if(!card)return;
+    var div=document.createElement('div');
+    div.className='action-card'+(card.negative?' negative':'');
+    div.innerHTML='<span class="card-icon">'+card.icon+'</span>'+card.name;
+    div.title=card.desc;
+    div.onclick=function(){playCard(idx);};
+    el.appendChild(div);
+  });
+}
+
+function renderStatusBadges(){
+  var el=document.getElementById('status-badges');if(!el)return;el.innerHTML='';
+  frozenPlayers.forEach(function(f){if(f.rounds>0){var b=document.createElement('span');b.className='badge frozen';b.textContent='❄️ '+PLAYER_NAMES[f.player]+' ('+f.rounds+'R)';el.appendChild(b);}});
+  halvedPlayers.forEach(function(h){if(h.rounds>0){var b=document.createElement('span');b.className='badge halved';b.textContent='✂️ '+PLAYER_NAMES[h.player]+' ('+h.rounds+'R)';el.appendChild(b);}});
+  if(reserveRoundsLeft>0&&reserveOwner>=0){var b=document.createElement('span');b.className='badge reserve-active';b.textContent='⚔️ '+PLAYER_NAMES[reserveOwner]+' ('+reserveRoundsLeft+'R)';el.appendChild(b);}
+  // show active/queued card for current player
+  var showCard=activeCard||queuedCard;
+  if(showCard){var c=getCardById(showCard);if(c){var b2=document.createElement('span');b2.className='badge';b2.style.background='#3a6a3a';b2.style.color='#fff';b2.textContent=c.icon+' '+c.name+(queuedCard&&!activeCard?' (nächste Runde)':' (aktiv)');el.appendChild(b2);}}
+}
+
+// ═══════════════════════════════════════════════════════
+// GAME INIT
+// ═══════════════════════════════════════════════════════
+function initFromMask(){
+  var modal=document.getElementById('modal');if(modal)modal.classList.remove('show');
+  closeDicePopup();closeEventPopup();closeCardPopup();
+  grid=[];eventGrid=[];blockedGrid=[];reserveGrid=[];
+  for(var r=0;r<rows;r++){
+    grid[r]=[];eventGrid[r]=[];blockedGrid[r]=[];reserveGrid[r]=[];
+    for(var c=0;c<cols;c++){
+      grid[r][c]=currentMask[r][c]?-1:0;
+      eventGrid[r][c]=null;blockedGrid[r][c]=false;reserveGrid[r][c]=false;
+    }
+  }
+  scores=new Array(numPlayers).fill(0);
+  currentPlayer=0;diceValue=0;hasRolled=false;selected=[];
+  skipNextPlayer=false;pendingEventCallback=null;
+  extraFieldMode=false;bonusFieldsLeft=0;
+  activeCard=null;queuedCard=null;swapTargetMode=false;freezeTargetMode=false;halveTargetMode=false;freeOppTargetMode=false;
+  reserveOwner=-1;reserveRoundsLeft=0;
+  frozenPlayers=[];halvedPlayers=[];
+  // deal 3 starting cards per player
+  playerHands=[];
+  for(var i=0;i<numPlayers;i++){
+    playerHands[i]=[];
+    for(var k=0;k<3;k++) playerHands[i].push(drawCard().id);
+  }
+  placeEventFields();
+  renderBoard();renderPlayers();updatePips();renderHand();renderStatusBadges();
+  var btn=document.getElementById('open-dice-btn');if(btn)btn.disabled=false;
+  setStatus('<strong>'+PLAYER_NAMES[0]+'</strong> beginnt – drücke 🎲 zum Würfeln.');
+}
+
+function newGame(keepMask){
+  if(!keepMask){
+    var cfg=SIZE_CONFIG[currentSize];cols=cfg.cols;rows=cfg.rows;
+    currentMask=generateMask(cols,rows,cfg.fillRatio);
+    var name=randomShapeName();
+    var sn=document.getElementById('shape-name');if(sn)sn.textContent=name;
+  }
+  initFromMask();
+}
+
+// ═══════════════════════════════════════════════════════
+// EVENT PLACEMENT
+// ═══════════════════════════════════════════════════════
+function placeEventFields(){
+  var cells=[];
+  for(var r=0;r<rows;r++) for(var c=0;c<cols;c++) if(grid[r][c]===-1) cells.push({r:r,c:c});
+  var total=Math.max(4, Math.round(cells.length*0.20));
+  shuffleArr(cells);
+  var half=Math.round(total/2);
+  // pure events (no card events): first half
+  var pureEvents=EVENTS.filter(function(e){return e.id!=='play_card'&&e.id!=='draw_card';});
+  for(var k=0;k<half;k++){
+    eventGrid[cells[k].r][cells[k].c]=pureEvents[k%pureEvents.length].id;
+  }
+  // card action fields: second half (alternating play/draw)
+  for(var k2=half;k2<total;k2++){
+    eventGrid[cells[k2].r][cells[k2].c]=(k2%2===0)?'play_card':'draw_card';
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// BOARD RENDER
+// ═══════════════════════════════════════════════════════
+function renderBoard(){
+  var boardEl=document.getElementById('board');if(!boardEl)return;
+  boardEl.style.gridTemplateColumns='repeat('+cols+', 1fr)';
+  boardEl.innerHTML='';
+  for(var r=0;r<rows;r++){
+    for(var c=0;c<cols;c++){
+      var cell=document.createElement('div');
+      cell.className='cell';cell.dataset.r=r;cell.dataset.c=c;
+      var v=grid[r][c];
+      if(v===0){cell.classList.add('inactive');}
+      else if(blockedGrid[r][c]){cell.classList.add('blocked');}
+      else if(reserveGrid[r][c]&&v===-1){cell.classList.add('reserve');}
+      else if(v===-1){
+        cell.classList.add('active');
+        var canClick=hasRolled||extraFieldMode||bonusFieldsLeft>0;
+        if(canClick)(function(rr,cc){cell.addEventListener('click',function(){toggleCell(rr,cc);});})(r,c);
+      } else {
+        cell.classList.add(PLAYER_COLORS[v-1]);
+        // target mode clicks
+        if(swapTargetMode||freezeTargetMode&&false||freeOppTargetMode){
+          (function(rr,cc,vv){cell.addEventListener('click',function(){handleTargetClick(rr,cc,vv);});})(r,c,v);
+          cell.classList.add('target-hint');
+        }
+      }
+      if(selected.some(function(s){return s.r===r&&s.c===c;})){
+        cell.classList.add('selected');cell.style.background=PLAYER_HEX[currentPlayer]+'aa';
+      }
+      boardEl.appendChild(cell);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// CELL INTERACTION
+// ═══════════════════════════════════════════════════════
+function toggleCell(r,c){
+  if(!hasRolled&&!extraFieldMode&&bonusFieldsLeft===0)return;
+  if(grid[r][c]!==-1)return;
+  if(blockedGrid[r][c])return;
+  if(reserveGrid[r][c]&&reserveOwner!==currentPlayer)return;
+
+  var limit=extraFieldMode?1:(bonusFieldsLeft>0?bonusFieldsLeft:diceValue);
+  var noAdj=activeCard==='no_adj'||bonusFieldsLeft>0||extraFieldMode;
+
+  var idx=selected.findIndex(function(s){return s.r===r&&s.c===c;});
+  if(idx!==-1){
+    selected.splice(idx,1);updatePips();renderBoard();
+    var rem=limit-selected.length;
+    // check no_all card: show optional confirm if some selected
+    if(activeCard==='no_all'&&selected.length>0){
+      setStatus('Noch <strong>'+rem+'</strong> Felder möglich – oder bestätige mit aktuellem Stand.');
+      showOptionalConfirm();
+    } else {
+      setStatus('Noch <strong>'+rem+'</strong> Feld'+(rem!==1?'er':'')+' wählen.');
+    }
+    return;
+  }
+  if(selected.length>=limit)return;
+  if(!noAdj&&selected.length>0&&!isAdjacentToSelected(r,c)){setStatus('Die Felder müssen zusammenhängen!');return;}
+  selected.push({r:r,c:c});updatePips();renderBoard();
+
+  if(selected.length===limit){
+    hideOptionalConfirm();
+    if(extraFieldMode)confirmExtraField();
+    else if(bonusFieldsLeft>0)confirmBonusFields();
+    else confirmPlacement();
+  } else {
+    var rem2=limit-selected.length;
+    if(activeCard==='no_all'){
+      setStatus('Noch <strong>'+rem2+'</strong> Felder möglich – oder <button onclick="forceConfirm()" style="background:none;border:1px solid var(--cream);color:var(--cream);border-radius:4px;padding:2px 6px;cursor:pointer;font-size:.75rem;">jetzt bestätigen</button>');
+    } else {
+      setStatus('Noch <strong>'+rem2+'</strong> Feld'+(rem2!==1?'er':'')+' wählen – Markierungen korrigierbar.');
+    }
+  }
+}
+
+function showOptionalConfirm(){}
+function hideOptionalConfirm(){}
+function forceConfirm(){if(selected.length>0)confirmPlacement();}
+
+function isAdjacentToSelected(r,c){
+  return selected.some(function(s){return(Math.abs(s.r-r)===1&&s.c===c)||(Math.abs(s.c-c)===1&&s.r===r);});
+}
+
+// ═══════════════════════════════════════════════════════
+// ACTION CARDS – played from hand (before rolling)
+// ═══════════════════════════════════════════════════════
+function playCard(handIdx){
+  if(hasRolled){setStatus('Karte vor dem Würfeln ausspielen!');return;}
+  var hand=playerHands[currentPlayer];
+  if(!hand||handIdx>=hand.length)return;
+  var cardId=hand[handIdx];
+  var card=getCardById(cardId);
+  if(!card)return;
+  hand.splice(handIdx,1);
+  renderHand();
+  activeCard=cardId;
+  applyCardDirectly(cardId,card);
+}
+
+function applyFreeze(p){
+  var existing=frozenPlayers.find(function(f){return f.player===p;});
+  if(existing)existing.rounds+=1;
+  else frozenPlayers.push({player:p,rounds:1});
+  showEventPopup({icon:'❄️',title:'Eingefroren!',desc:PLAYER_NAMES[p]+' setzt die nächste Runde aus.'},function(){renderStatusBadges();activeCard=null;});
+}
+function applyHalve(p){
+  var existing=halvedPlayers.find(function(h){return h.player===p;});
+  if(existing)existing.rounds+=1;
+  else halvedPlayers.push({player:p,rounds:1});
+  showEventPopup({icon:'✂️',title:'Halbiert!',desc:PLAYER_NAMES[p]+' legt nächste Runde nur die halbe Augenzahl.'},function(){renderStatusBadges();activeCard=null;});
+}
+function applyFreeOpp(p){
+  var fields=[];
+  for(var r=0;r<rows;r++) for(var c=0;c<cols;c++) if(grid[r][c]===p+1) fields.push({r:r,c:c});
+  shuffleArr(fields);
+  fields.slice(0,Math.min(3,fields.length)).forEach(function(pos){grid[pos.r][pos.c]=-1;scores[p]=Math.max(0,scores[p]-1);});
+  renderBoard();renderPlayers();
+  showEventPopup({icon:'🔓',title:'Felder freigegeben!',desc:'3 Felder von '+PLAYER_NAMES[p]+' sind jetzt frei.'},function(){activeCard=null;});
+}
+function applySwap(p){
+  var myFields=[],oppFields=[];
+  for(var r=0;r<rows;r++) for(var c=0;c<cols;c++){
+    if(grid[r][c]===currentPlayer+1) myFields.push({r:r,c:c});
+    if(grid[r][c]===p+1) oppFields.push({r:r,c:c});
+  }
+  myFields.forEach(function(pos){grid[pos.r][pos.c]=p+1;});
+  oppFields.forEach(function(pos){grid[pos.r][pos.c]=currentPlayer+1;});
+  var tmp=scores[currentPlayer];scores[currentPlayer]=scores[p];scores[p]=tmp;
+  renderBoard();renderPlayers();
+  showEventPopup({icon:'🔄',title:'Gebiets-Tausch!',desc:'Du hast alle Felder mit '+PLAYER_NAMES[p]+' getauscht!'},function(){activeCard=null;});
+}
+
+function showPlayerPicker(title,playerList,callback){
+  var box=document.getElementById('card-popup');
+  var ttl=document.getElementById('card-popup-title');
+  var grid2=document.getElementById('card-grid');
+  if(!box||!ttl||!grid2)return;
+  ttl.textContent=title;grid2.innerHTML='';
+  playerList.forEach(function(p){
+    var div=document.createElement('div');
+    div.className='card-choice';
+    div.style.background='linear-gradient(135deg,'+PLAYER_HEX[p]+'44,'+PLAYER_HEX[p]+'22)';
+    div.style.borderColor=PLAYER_HEX[p];
+    div.innerHTML='<span class="cc-icon">🎯</span>'+PLAYER_NAMES[p];
+    div.onclick=function(){closeCardPopup();callback(p);};
+    grid2.appendChild(div);
+  });
+  box.classList.add('show');
+}
+
+// ═══════════════════════════════════════════════════════
+// CARD HAND POPUP (event field: choose card for next turn)
+// ═══════════════════════════════════════════════════════
+function showCardHandPopup(callback){
+  var box=document.getElementById('card-popup');
+  var ttl=document.getElementById('card-popup-title');
+  var gridEl=document.getElementById('card-grid');
+  if(!box||!ttl||!gridEl)return;
+  ttl.textContent='Wähle eine Karte für den nächsten Zug';
+  gridEl.innerHTML='';
+  var hand=playerHands[currentPlayer]||[];
+  if(hand.length===0){if(callback)callback(-1);return;}
+  hand.forEach(function(cardId,idx){
+    var card=getCardById(cardId);if(!card)return;
+    var div=document.createElement('div');
+    div.className='card-choice'+(card.negative?' negative-card':'');
+    div.innerHTML='<span class="cc-icon">'+card.icon+'</span><strong>'+card.name+'</strong><br><span style="font-size:.65rem;opacity:.8">'+card.desc+'</span>';
+    div.onclick=(function(i){return function(){closeCardPopup();callback(i);};})(idx);
+    gridEl.appendChild(div);
+  });
+  // wider cards for this popup
+  gridEl.style.flexDirection='column';
+  gridEl.querySelectorAll('.card-choice').forEach(function(el){el.style.width='100%';el.style.maxWidth='none';el.style.textAlign='left';el.style.display='flex';el.style.alignItems='center';el.style.gap='8px';});
+  box.classList.add('show');
+}
+
+// ═══════════════════════════════════════════════════════
+// POPUP HELPERS
+// ═══════════════════════════════════════════════════════
+function openDicePopup(){
+  if(hasRolled)return;
+  // AI rolls autonomously – no popup needed
+  if(aiEnabled&&currentPlayer===AI_PLAYER_IDX){
+    aiRollDice();
+    return;
+  }
+  var popup=document.getElementById('dice-popup');if(!popup)return;
+  var label=document.getElementById('popup-player-label');
+  var diceEl=document.getElementById('popup-dice');
+  var rollBtn=document.getElementById('popup-roll-btn');
+  var hint=document.getElementById('popup-hint');
+  if(label)label.textContent=PLAYER_NAMES[currentPlayer]+' ist dran';
+  if(diceEl)diceEl.textContent='⚀';
+  if(rollBtn)rollBtn.disabled=false;
+  var hintText='Drücke <strong>Würfeln</strong>!';
+  if(activeCard){var ac=getCardById(activeCard);if(ac)hintText='🃏 '+ac.icon+' <strong>'+ac.name+'</strong> aktiv!';}
+  if(hint)hint.innerHTML=hintText;
+  popup.classList.add('show');
+  var ob=document.getElementById('open-dice-btn');if(ob)ob.disabled=true;
+}
+
+// KI würfelt eigenständig – kein Popup, direkte Ausführung
+function aiRollDice(){
+  if(hasRolled)return;
+  var thinkDelay=aiLevel==='easy'?400:aiLevel==='medium'?600:900;
+  setStatus('<span class="thinking-dots">🤖 würfelt<span>.</span><span>.</span><span>.</span></span>');
+  setTimeout(function(){
+    var raw=Math.floor(Math.random()*6)+1;
+    // apply halve effect
+    var halveEff=halvedPlayers.find(function(h){return h.player===currentPlayer&&h.rounds>0;});
+    if(halveEff){raw=Math.ceil(raw/2);halveEff.rounds--;renderStatusBadges();}
+    // apply double card
+    if(activeCard==='double')raw=Math.min(raw*2,12);
+    // apply reroll card
+    if(activeCard==='reroll'){var raw2=Math.floor(Math.random()*6)+1;raw=Math.max(raw,raw2);}
+    diceValue=raw;
+    hasRolled=true;selected=[];
+    var face=diceValue<=6?DICE_FACES[diceValue-1]:'✨'+diceValue;
+    setStatus('🤖 würfelt '+face+' <strong>('+diceValue+')</strong>…');
+    var freeCells=countFreeConnected(diceValue);
+    setTimeout(function(){
+      if(freeCells===0){
+        hasRolled=false;
+        setStatus('🤖 kein Platz für <strong>'+diceValue+'</strong> Felder – Zug übersprungen.');
+        setTimeout(function(){if(!checkGameOver())advanceTurn();},1000);
+      } else {
+        doAiTurn(diceValue);
+      }
+    },500);
+  },thinkDelay);
+}
+function closeDicePopup(){var p=document.getElementById('dice-popup');if(p)p.classList.remove('show');}
+function closeEventPopup(){var p=document.getElementById('event-popup');if(p)p.classList.remove('show');if(pendingEventCallback){var cb=pendingEventCallback;pendingEventCallback=null;cb();}}
+function showEventPopup(ev,cb){
+  pendingEventCallback=cb;
+  document.getElementById('ev-icon').textContent=ev.icon;
+  document.getElementById('ev-title').textContent=ev.title;
+  document.getElementById('ev-desc').textContent=ev.desc;
+  document.getElementById('event-popup').classList.add('show');
+}
+function closeCardPopup(){var p=document.getElementById('card-popup');if(p)p.classList.remove('show');}
+
+// ═══════════════════════════════════════════════════════
+// DICE ROLL
+// ═══════════════════════════════════════════════════════
+function rollDice(){
+  if(hasRolled)return;
+  var diceEl=document.getElementById('popup-dice');
+  var rollBtn=document.getElementById('popup-roll-btn');
+  var hint=document.getElementById('popup-hint');
+  if(diceEl)diceEl.classList.add('rolling');
+  if(rollBtn)rollBtn.disabled=true;
+  if(hint)hint.textContent='';
+  var ticks=0;
+  var interval=setInterval(function(){
+    if(diceEl)diceEl.textContent=DICE_FACES[Math.floor(Math.random()*6)];
+    ticks++;
+    if(ticks>=12){
+      clearInterval(interval);
+      var raw=Math.floor(Math.random()*6)+1;
+      // apply halve effect
+      var halveEff=halvedPlayers.find(function(h){return h.player===currentPlayer&&h.rounds>0;});
+      if(halveEff){raw=Math.ceil(raw/2);halveEff.rounds--;renderStatusBadges();}
+      // apply double card
+      if(activeCard==='double')raw=Math.min(raw*2,12);
+      // apply reroll card: roll again, take the higher value
+      if(activeCard==='reroll'){
+        var raw2=Math.floor(Math.random()*6)+1;
+        if(activeCard==='double')raw2=Math.min(raw2*2,12);
+        raw=Math.max(raw,raw2);
+      }
+      diceValue=raw;
+      if(diceEl){diceEl.textContent=diceValue<=6?DICE_FACES[diceValue-1]:'✨'+diceValue;diceEl.classList.remove('rolling');}
+      hasRolled=true;selected=[];
+      var freeCells=countFreeConnected(diceValue);
+      // Only humans reach here – AI uses aiRollDice()
+      if(freeCells===0){
+        if(hint)hint.innerHTML='Kein Platz für <strong>'+diceValue+'</strong> Felder!';
+        setTimeout(function(){closeDicePopup();hasRolled=false;updatePips();setStatus('Kein Platz – Zug übersprungen.');setTimeout(function(){if(!checkGameOver())advanceTurn();},1000);},900);
+      } else {
+        var msg=activeCard==='no_adj'?'Wähle <strong>'+diceValue+'</strong> Felder (kein Zusammenhang nötig)!':
+                activeCard==='no_all'?'Wähle bis zu <strong>'+diceValue+'</strong> Felder!':
+                'Wähle <strong>'+diceValue+'</strong> zusammenhängende Felder!';
+        if(hint)hint.innerHTML=msg;
+        setTimeout(function(){
+          closeDicePopup();updatePips();
+          var ob=document.getElementById('open-dice-btn');if(ob)ob.disabled=true;
+          setStatus(msg);renderBoard();
+        },700);
+      }
+    }
+  },60);
+}
+
+// ═══════════════════════════════════════════════════════
+// TURN FLOW
+// ═══════════════════════════════════════════════════════
+function tickStatusEffects(){
+  // Decrement reserve rounds
+  if(reserveRoundsLeft>0){
+    reserveRoundsLeft--;
+    if(reserveRoundsLeft===0){
+      for(var r=0;r<rows;r++) for(var c=0;c<cols;c++) reserveGrid[r][c]=false;
+      reserveOwner=-1;
+    }
+  }
+  renderStatusBadges();
+}
+
+function advanceTurn(){
+  tickStatusEffects();
+  currentPlayer=(currentPlayer+1)%numPlayers;
+  // skip if frozen
+  var frozenEff=frozenPlayers.find(function(f){return f.player===currentPlayer&&f.rounds>0;});
+  if(frozenEff){
+    frozenEff.rounds--;
+    setStatus('❄️ <strong>'+PLAYER_NAMES[currentPlayer]+'</strong> ist eingefroren und setzt aus!');
+    renderPlayers();renderStatusBadges();
+    setTimeout(function(){currentPlayer=(currentPlayer+1)%numPlayers;continueAdvance();},1400);
+    return;
+  }
+  // skip_next flag
+  if(skipNextPlayer){
+    skipNextPlayer=false;
+    setStatus('⏭️ <strong>'+PLAYER_NAMES[currentPlayer]+'</strong> setzt aus!');
+    renderPlayers();
+    setTimeout(function(){currentPlayer=(currentPlayer+1)%numPlayers;continueAdvance();},1200);
+    return;
+  }
+  continueAdvance();
+}
+
+function continueAdvance(){
+  activeCard=null;
+  queuedCard=null;
+  renderPlayers();updatePips();renderHand();renderStatusBadges();
+  var ob=document.getElementById('open-dice-btn');if(ob)ob.disabled=false;
+
+  if(aiEnabled&&currentPlayer===AI_PLAYER_IDX){
+    setStatus('🤖 KI ist dran…');
+    setTimeout(function(){aiMaybePlayCardThenRoll();},400);
+  } else {
+    setStatus('<strong>'+PLAYER_NAMES[currentPlayer]+'</strong> ist dran – drücke 🎲 zum Würfeln.');
+  }
+}
+
+function aiMaybePlayCardThenRoll(){
+  if(aiLevel!=='easy'&&!activeCard){
+    aiPlayCardIfWorthwhile(function(){aiRollDice();});
+  } else {
+    aiRollDice();
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// CONFIRM PLACEMENTS
+// ═══════════════════════════════════════════════════════
+function confirmPlacement(){
+  var placed=selected.slice();
+  // handle reserve_placing
+  if(activeCard==='reserve_placing'){
+    placed.forEach(function(pos){reserveGrid[pos.r][pos.c]=true;});
+    reserveOwner=currentPlayer;reserveRoundsLeft=2;
+    selected=[];hasRolled=false;diceValue=0;
+    renderBoard();renderStatusBadges();
+    showEventPopup({icon:'⚔️',title:'Reservezone gesetzt!',desc:'Diese 4 Felder gehören dir für 2 Runden.'},function(){advanceTurn();});
+    return;
+  }
+  for(var i=0;i<placed.length;i++) grid[placed[i].r][placed[i].c]=currentPlayer+1;
+  scores[currentPlayer]+=placed.length;
+  selected=[];hasRolled=false;activeCard=null;
+  renderBoard();renderPlayers();updatePips();
+  placed.forEach(function(s){var el=document.querySelector('[data-r="'+s.r+'"][data-c="'+s.c+'"]');if(el)el.classList.add('highlight');});
+  // check events
+  var evFound=false;
+  for(var k=0;k<placed.length;k++){if(checkEventOnCell(placed[k].r,placed[k].c)){evFound=true;break;}}
+  if(!evFound){if(!checkGameOver())setTimeout(advanceTurn,500);}
+}
+
+function confirmBonusFields(){
+  var placed=selected.slice();
+  for(var i=0;i<placed.length;i++){grid[placed[i].r][placed[i].c]=currentPlayer+1;scores[currentPlayer]++;}
+  bonusFieldsLeft=0;selected=[];renderBoard();renderPlayers();updatePips();
+  placed.forEach(function(s){var el=document.querySelector('[data-r="'+s.r+'"][data-c="'+s.c+'"]');if(el)el.classList.add('highlight');});
+  if(!checkGameOver())setTimeout(advanceTurn,500);
+}
+
+function confirmExtraField(){
+  var placed=selected.slice();
+  grid[placed[0].r][placed[0].c]=currentPlayer+1;scores[currentPlayer]++;
+  extraFieldMode=false;selected=[];renderBoard();renderPlayers();updatePips();
+  var el=document.querySelector('[data-r="'+placed[0].r+'"][data-c="'+placed[0].c+'"]');if(el)el.classList.add('highlight');
+  if(!checkGameOver())setTimeout(advanceTurn,500);
+}
+
+// ═══════════════════════════════════════════════════════
+// EVENTS
+// ═══════════════════════════════════════════════════════
+function checkEventOnCell(r,c){
+  var evId=eventGrid[r][c];if(!evId)return false;
+  eventGrid[r][c]=null;
+  var ev=EVENTS.find(function(e){return e.id===evId;});if(!ev)return false;
+  showEventPopup(ev,function(){applyEvent(ev);});
+  return true;
+}
+
+function applyEvent(ev){
+  var p=currentPlayer,pVal=p+1;
+
+  if(ev.id==='bonus1'||ev.id==='bonus2'||ev.id==='bonus3'||ev.id==='bonus4'){
+    var n=parseInt(ev.id.replace('bonus',''));
+    bonusFieldsLeft=n;selected=[];
+    setStatus('🎁 Lege <strong>'+n+'</strong> Bonusfeld'+(n>1?'er':'')+'!');
+    renderBoard();updatePips();return;
+  }
+  if(ev.id==='reroll'){
+    hasRolled=false;selected=[];updatePips();
+    setStatus('🎲 Nochmal würfeln!');
+    if(aiEnabled&&currentPlayer===AI_PLAYER_IDX){
+      setTimeout(aiRollDice,400);
+    } else {
+      var btn=document.getElementById('open-dice-btn');if(btn)btn.disabled=false;
+      setTimeout(openDicePopup,400);
+    }
+    return;
+  }
+  if(ev.id==='extra1'){
+    extraFieldMode=true;selected=[];
+    setStatus('⭐ Wähle <strong>1</strong> freies Extra-Feld!');
+    renderBoard();updatePips();return;
+  }
+  if(ev.id==='lose2own'){
+    var own=[];for(var r=0;r<rows;r++)for(var c=0;c<cols;c++)if(grid[r][c]===pVal)own.push({r:r,c:c});
+    shuffleArr(own);own.slice(0,2).forEach(function(pos){grid[pos.r][pos.c]=-1;scores[p]=Math.max(0,scores[p]-1);});
+    renderBoard();renderPlayers();setStatus('💨 2 deiner Felder wurden freigegeben!');
+    setTimeout(function(){if(!checkGameOver())advanceTurn();},1200);return;
+  }
+  if(ev.id==='skip_next'){
+    skipNextPlayer=true;setStatus('⏭️ Der nächste Spieler setzt aus!');
+    setTimeout(function(){if(!checkGameOver())advanceTurn();},1200);return;
+  }
+  if(ev.id==='steal2'){
+    var opps=[];for(var r=0;r<rows;r++)for(var c=0;c<cols;c++){var ov=grid[r][c];if(ov>0&&ov!==pVal)opps.push({r:r,c:c,prev:ov});}
+    shuffleArr(opps);opps.slice(0,2).forEach(function(pos){scores[pos.prev-1]=Math.max(0,scores[pos.prev-1]-1);grid[pos.r][pos.c]=pVal;scores[p]++;});
+    renderBoard();renderPlayers();setStatus('🔄 2 Gegnerfelder gehören jetzt dir!');
+    setTimeout(function(){if(!checkGameOver())advanceTurn();},1200);return;
+  }
+  if(ev.id==='chaos'){
+    for(var pi=0;pi<numPlayers;pi++){var pf=[];for(var r=0;r<rows;r++)for(var c=0;c<cols;c++)if(grid[r][c]===pi+1)pf.push({r:r,c:c});shuffleArr(pf);pf.slice(0,2).forEach(function(pos){grid[pos.r][pos.c]=-1;scores[pi]=Math.max(0,scores[pi]-1);});}
+    var free=[];for(var r=0;r<rows;r++)for(var c=0;c<cols;c++)if(grid[r][c]===-1&&!blockedGrid[r][c])free.push({r:r,c:c});
+    shuffleArr(free);free.slice(0,2).forEach(function(pos){blockedGrid[pos.r][pos.c]=true;});
+    renderBoard();renderPlayers();setStatus('💥 Chaos! Alle verlieren 2 Felder.');
+    setTimeout(function(){if(!checkGameOver())advanceTurn();},1400);return;
+  }
+  if(ev.id==='play_card'){
+    var hand=playerHands[p]||[];
+    if(hand.length===0){
+      showEventPopup({icon:'🃏',title:'Keine Karten!',desc:'Du hast keine Aktionskarten – das Ereignis verfällt.'},function(){if(!checkGameOver())advanceTurn();});
+      return;
+    }
+    // Show hand – player picks card and applies it immediately
+    showCardHandPopup(function(chosenIdx){
+      if(chosenIdx<0){if(!checkGameOver())advanceTurn();return;}
+      var chosenId=playerHands[p][chosenIdx];
+      var chosenCard=getCardById(chosenId);
+      playerHands[p].splice(chosenIdx,1);
+      renderHand();
+      applyCardDirectly(chosenId,chosenCard);
+    });
+    return;
+  }
+  if(ev.id==='draw_card'){
+    var newCard=drawCard();
+    playerHands[p].push(newCard.id);
+    showEventPopup({icon:'🎴',title:'Karte gezogen!',desc:'Du hast "'+newCard.name+'" erhalten: '+newCard.desc},
+      function(){renderHand();if(!checkGameOver())advanceTurn();});
+    return;
+  }
+}
+
+// Apply a card immediately (called from event field or direct playCard)
+function applyCardDirectly(cardId,card){
+  var p=currentPlayer;
+
+  // Cards that need a new dice roll
+  if(cardId==='reroll'||cardId==='double'){
+    var newRoll=Math.floor(Math.random()*6)+1;
+    if(cardId==='double') newRoll=Math.min(newRoll*2,12);
+    bonusFieldsLeft=newRoll;
+    selected=[];
+    showEventPopup({icon:card.icon,title:card.name+'!',desc:card.desc+'\nNeue Augenzahl: '+newRoll},function(){
+      setStatus(card.icon+' <strong>'+newRoll+'</strong> Felder legen!');
+      renderBoard();updatePips();
+    });
+    return;
+  }
+  if(cardId==='no_all'){
+    // let player place fewer than diceValue – activate bonus mode with current diceValue
+    bonusFieldsLeft=diceValue||Math.floor(Math.random()*6)+1;
+    selected=[];
+    showEventPopup({icon:card.icon,title:card.name+'!',desc:'Du kannst bis zu '+bonusFieldsLeft+' Felder wählen – oder weniger.'},function(){
+      setStatus('🎯 Wähle <strong>1–'+bonusFieldsLeft+'</strong> Felder frei!');
+      renderBoard();updatePips();
+    });
+    return;
+  }
+  if(cardId==='no_adj'){
+    bonusFieldsLeft=diceValue||Math.floor(Math.random()*6)+1;
+    selected=[];
+    showEventPopup({icon:card.icon,title:card.name+'!',desc:'Lege '+bonusFieldsLeft+' Felder – kein Zusammenhang nötig.'},function(){
+      setStatus('🌀 Wähle <strong>'+bonusFieldsLeft+'</strong> Felder – kein Zusammenhang nötig!');
+      renderBoard();updatePips();
+    });
+    return;
+  }
+  if(cardId==='freeze'){
+    var opponents=[];for(var i=0;i<numPlayers;i++)if(i!==p)opponents.push(i);
+    if(opponents.length===1){applyFreeze(opponents[0]);setTimeout(function(){if(!checkGameOver())advanceTurn();},900);}
+    else{showPlayerPicker('Wen einfrieren?',opponents,function(opp){applyFreeze(opp);setTimeout(function(){if(!checkGameOver())advanceTurn();},900);});}
+    return;
+  }
+  if(cardId==='halve_opp'){
+    var opps=[];for(var i=0;i<numPlayers;i++)if(i!==p)opps.push(i);
+    if(opps.length===1){applyHalve(opps[0]);setTimeout(function(){if(!checkGameOver())advanceTurn();},900);}
+    else{showPlayerPicker('Wen halbieren?',opps,function(opp){applyHalve(opp);setTimeout(function(){if(!checkGameOver())advanceTurn();},900);});}
+    return;
+  }
+  if(cardId==='free_opp'){
+    var opps2=[];for(var i=0;i<numPlayers;i++)if(i!==p)opps2.push(i);
+    if(opps2.length===1){applyFreeOpp(opps2[0]);setTimeout(function(){if(!checkGameOver())advanceTurn();},900);}
+    else{showPlayerPicker('Wessen Felder freigeben?',opps2,function(opp){applyFreeOpp(opp);setTimeout(function(){if(!checkGameOver())advanceTurn();},900);});}
+    return;
+  }
+  if(cardId==='swap'){
+    var opps3=[];for(var i=0;i<numPlayers;i++)if(i!==p)opps3.push(i);
+    if(opps3.length===1){applySwap(opps3[0]);setTimeout(function(){if(!checkGameOver())advanceTurn();},900);}
+    else{showPlayerPicker('Mit wem tauschen?',opps3,function(opp){applySwap(opp);setTimeout(function(){if(!checkGameOver())advanceTurn();},900);});}
+    return;
+  }
+  if(cardId==='reserve'){
+    setStatus('⚔️ Wähle 4 zusammenhängende Felder für die Reservezone.');
+    hasRolled=true;diceValue=4;activeCard='reserve_placing';
+    selected=[];updatePips();renderBoard();
+    return;
+  }
+  // fallback
+  if(!checkGameOver())advanceTurn();
+}
+// ═══════════════════════════════════════════════════════
+function checkGameOver(){
+  for(var r=0;r<rows;r++)for(var c=0;c<cols;c++)if(grid[r][c]===-1&&!blockedGrid[r][c]&&!reserveGrid[r][c])return false;
+  showWinner();return true;
+}
+function showWinner(){
+  var maxScore=Math.max.apply(null,scores);
+  var winners=scores.map(function(s,i){return{name:PLAYER_NAMES[i],score:s};}).filter(function(p){return p.score===maxScore;});
+  var modal=document.getElementById('modal');
+  var title=document.getElementById('modal-title');
+  var text=document.getElementById('modal-text');
+  if(title)title.textContent=winners.length===1?'🏆 '+winners[0].name+' gewinnt!':'🤝 Unentschieden!';
+  if(text)text.innerHTML=scores.map(function(s,i){return'<strong style="color:'+PLAYER_HEX[i]+'">'+PLAYER_NAMES[i]+'</strong>: '+s+' Felder';}).join(' · ');
+  if(modal)modal.classList.add('show');
+}
+
+// ═══════════════════════════════════════════════════════
+// PLAYERS RENDER
+// ═══════════════════════════════════════════════════════
+function renderPlayers(){
+  var el=document.getElementById('players-list');if(!el)return;el.innerHTML='';
+  for(var i=0;i<numPlayers;i++){
+    var isAI=aiEnabled&&i===AI_PLAYER_IDX;
+    var row=document.createElement('div');
+    row.className='player-row'+(i===currentPlayer?' active-player':'');
+    row.innerHTML='<div class="player-dot" style="background:'+PLAYER_HEX[i]+'"></div>'
+      +'<span class="player-name">'+PLAYER_NAMES[i]+'</span>'
+      +(isAI?'<span class="ai-badge">🤖</span>':'')
+      +'<span class="player-score">'+scores[i]+'</span>'
+      +(i===currentPlayer?'<span class="turn-arrow">◀</span>':'');
+    el.appendChild(row);
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// BFS
+// ═══════════════════════════════════════════════════════
+function countFreeConnected(n){
+  var visited=[];for(var r=0;r<rows;r++){visited[r]=[];for(var c=0;c<cols;c++)visited[r][c]=false;}
+  for(var r=0;r<rows;r++)for(var c=0;c<cols;c++)
+    if(grid[r][c]===-1&&!blockedGrid[r][c]&&!visited[r][c])
+      if(bfsSize(r,c,visited)>=n)return n;
+  return 0;
+}
+function bfsSize(startR,startC,visited){
+  var queue=[{r:startR,c:startC}];visited[startR][startC]=true;var count=0;
+  var dirs=[{r:-1,c:0},{r:1,c:0},{r:0,c:-1},{r:0,c:1}];
+  while(queue.length){var cur=queue.shift();count++;dirs.forEach(function(d){var nr=cur.r+d.r,nc=cur.c+d.c;if(nr>=0&&nr<rows&&nc>=0&&nc<cols&&!visited[nr][nc]&&grid[nr][nc]===-1&&!blockedGrid[nr][nc]){visited[nr][nc]=true;queue.push({r:nr,c:nc});}});}
+  return count;
+}
+
+// ═══════════════════════════════════════════════════════
+// AI – AUTONOMOUS CARD & EVENT LOGIC
+// ═══════════════════════════════════════════════════════
+
+// KI wählt strategisch eine Karte aus der Hand (vor dem Würfeln)
+function aiPickCard(){
+  var hand=playerHands[currentPlayer];
+  if(!hand||hand.length===0)return null;
+  // Priority: offensive/boost cards first, negative-for-opponent cards second
+  var priority=['double','no_adj','reroll','reserve','no_all','freeze','halve_opp','free_opp','swap'];
+  for(var i=0;i<priority.length;i++){
+    var idx=hand.indexOf(priority[i]);
+    if(idx!==-1)return idx;
+  }
+  return Math.floor(Math.random()*hand.length);
+}
+
+// KI spielt Karte proaktiv (vor dem Würfeln) – zeigt Meldung, keine Popup
+function aiPlayCardIfWorthwhile(callback){
+  var hand=playerHands[currentPlayer];
+  if(!hand||hand.length===0||aiLevel==='easy'){callback();return;}
+  // Only play proactively if a clearly good card is available
+  var goodCards=['double','no_adj','reroll'];
+  var idx=-1;
+  for(var i=0;i<goodCards.length;i++){var gi=hand.indexOf(goodCards[i]);if(gi!==-1){idx=gi;break;}}
+  if(idx===-1){callback();return;}
+  var cardId=hand[idx];var card=getCardById(cardId);
+  hand.splice(idx,1);activeCard=cardId;renderHand();
+  setStatus('🤖 KI spielt <strong>'+card.icon+' '+card.name+'</strong>!');
+  setTimeout(callback,900);
+}
+
+// KI behandelt Ereignisse autonom – keine Popups, nur Status + kurze Pause
+function aiApplyEvent(ev,afterCallback){
+  var p=currentPlayer,pVal=p+1;
+
+  if(ev.id==='bonus1'||ev.id==='bonus2'||ev.id==='bonus3'||ev.id==='bonus4'){
+    var n=parseInt(ev.id.replace('bonus',''));
+    var free=[];for(var r=0;r<rows;r++)for(var c=0;c<cols;c++)if(grid[r][c]===-1&&!blockedGrid[r][c])free.push({r:r,c:c});
+    shuffleArr(free);free.slice(0,n).forEach(function(pos){grid[pos.r][pos.c]=pVal;scores[p]++;});
+    renderBoard();renderPlayers();
+    setStatus('🤖🎁 KI erhält '+n+' Bonusfeld'+(n>1?'er':'')+'!');
+    setTimeout(afterCallback,900);return;
+  }
+  if(ev.id==='reroll'){
+    setStatus('🤖🎲 KI würfelt nochmal!');
+    hasRolled=false;selected=[];
+    setTimeout(function(){
+      var raw=Math.floor(Math.random()*6)+1;
+      if(activeCard==='double')raw=Math.min(raw*2,12);
+      diceValue=raw;hasRolled=true;selected=[];
+      var freeCells=countFreeConnected(diceValue);
+      if(freeCells===0){hasRolled=false;setTimeout(afterCallback,600);}
+      else{setStatus('🤖🎲 KI würfelt <strong>'+diceValue+'</strong>!');setTimeout(function(){
+        var placement=aiChoosePlacement(diceValue);
+        if(!placement){hasRolled=false;setTimeout(afterCallback,600);return;}
+        animateAiPlacementWithCallback(placement,0,diceValue,afterCallback);
+      },600);}
+    },700);return;
+  }
+  if(ev.id==='extra1'){
+    var free2=[];for(var r=0;r<rows;r++)for(var c=0;c<cols;c++)if(grid[r][c]===-1&&!blockedGrid[r][c])free2.push({r:r,c:c});
+    if(free2.length>0){var best=free2[Math.floor(Math.random()*Math.min(3,free2.length))];grid[best.r][best.c]=pVal;scores[p]++;}
+    renderBoard();renderPlayers();setStatus('🤖⭐ KI nimmt Extra-Feld!');setTimeout(afterCallback,800);return;
+  }
+  if(ev.id==='lose2own'){
+    var own=[];for(var r=0;r<rows;r++)for(var c=0;c<cols;c++)if(grid[r][c]===pVal)own.push({r:r,c:c});
+    shuffleArr(own);own.slice(0,2).forEach(function(pos){grid[pos.r][pos.c]=-1;scores[p]=Math.max(0,scores[p]-1);});
+    renderBoard();renderPlayers();setStatus('🤖💨 KI verliert 2 Felder!');setTimeout(afterCallback,800);return;
+  }
+  if(ev.id==='skip_next'){
+    skipNextPlayer=true;setStatus('🤖⏭️ KI überspringt nächsten Spieler!');setTimeout(afterCallback,800);return;
+  }
+  if(ev.id==='steal2'){
+    var opps=[];for(var r=0;r<rows;r++)for(var c=0;c<cols;c++){var ov=grid[r][c];if(ov>0&&ov!==pVal)opps.push({r:r,c:c,prev:ov});}
+    shuffleArr(opps);opps.slice(0,2).forEach(function(pos){scores[pos.prev-1]=Math.max(0,scores[pos.prev-1]-1);grid[pos.r][pos.c]=pVal;scores[p]++;});
+    renderBoard();renderPlayers();setStatus('🤖🔄 KI stiehlt 2 Felder!');setTimeout(afterCallback,800);return;
+  }
+  if(ev.id==='chaos'){
+    for(var pi=0;pi<numPlayers;pi++){var pf=[];for(var r=0;r<rows;r++)for(var c=0;c<cols;c++)if(grid[r][c]===pi+1)pf.push({r:r,c:c});shuffleArr(pf);pf.slice(0,2).forEach(function(pos){grid[pos.r][pos.c]=-1;scores[pi]=Math.max(0,scores[pi]-1);});}
+    var freeC=[];for(var r=0;r<rows;r++)for(var c=0;c<cols;c++)if(grid[r][c]===-1&&!blockedGrid[r][c])freeC.push({r:r,c:c});
+    shuffleArr(freeC);freeC.slice(0,2).forEach(function(pos){blockedGrid[pos.r][pos.c]=true;});
+    renderBoard();renderPlayers();setStatus('🤖💥 Chaos! Alle verlieren 2 Felder.');setTimeout(afterCallback,1000);return;
+  }
+  if(ev.id==='play_card'){
+    var hand=playerHands[p];
+    if(!hand||hand.length===0){setStatus('🤖🃏 KI hat keine Karten.');setTimeout(afterCallback,600);return;}
+    var pickIdx=aiPickCard();
+    var chosenId=hand[pickIdx];var chosenCard=getCardById(chosenId);
+    hand.splice(pickIdx,1);renderHand();
+    setStatus('🤖🃏 KI spielt <strong>'+chosenCard.icon+' '+chosenCard.name+'</strong> direkt aus!');
+    setTimeout(function(){aiApplyCardEffect(chosenId,afterCallback);},800);return;
+  }
+  if(ev.id==='draw_card'){
+    var newC=drawCard();playerHands[p].push(newC.id);renderHand();
+    setStatus('🤖🎴 KI zieht Karte: <strong>'+newC.icon+' '+newC.name+'</strong>!');
+    setTimeout(afterCallback,800);return;
+  }
+  // fallback
+  setTimeout(afterCallback,600);
+}
+
+// Handles negative card effects on AI opponents (freeze, halve, free_opp, swap)
+function aiApplyCardEffect(cardId,callback){
+  var p=currentPlayer,pVal=p+1;
+  if(cardId==='reroll'){
+    var raw=Math.floor(Math.random()*6)+1;
+    var placement=aiChoosePlacement(raw);
+    if(!placement){setTimeout(callback,500);return;}
+    setStatus('🤖🎲 KI würfelt nochmal: <strong>'+raw+'</strong>!');
+    setTimeout(function(){animateAiPlacementWithCallback(placement,0,raw,callback);},600);return;
+  }
+  if(cardId==='double'){
+    var raw2=Math.floor(Math.random()*6)+1;var doubled=Math.min(raw2*2,12);
+    var placement2=aiChoosePlacement(doubled);
+    if(!placement2){setTimeout(callback,500);return;}
+    setStatus('🤖✌️ KI verdoppelt: <strong>'+doubled+'</strong> Felder!');
+    setTimeout(function(){animateAiPlacementWithCallback(placement2,0,doubled,callback);},600);return;
+  }
+  if(cardId==='no_all'||cardId==='no_adj'){
+    var n=Math.floor(Math.random()*6)+1;
+    var placement3=aiChoosePlacement(n);
+    if(!placement3){setTimeout(callback,500);return;}
+    setStatus('🤖🎯 KI legt '+n+' Felder!');
+    setTimeout(function(){animateAiPlacementWithCallback(placement3,0,n,callback);},600);return;
+  }
+  // target cards: pick weakest opponent
+  var target=-1,minScore=Infinity;
+  for(var i=0;i<numPlayers;i++){if(i!==p&&scores[i]<minScore){minScore=scores[i];target=i;}}
+  if(target===-1){callback();return;}
+  if(cardId==='freeze'){applyFreeze(target);setStatus('🤖❄️ KI friert <strong>'+PLAYER_NAMES[target]+'</strong> ein!');setTimeout(callback,900);return;}
+  if(cardId==='halve_opp'){applyHalve(target);setStatus('🤖✂️ KI halbiert <strong>'+PLAYER_NAMES[target]+'</strong>!');setTimeout(callback,900);return;}
+  if(cardId==='free_opp'){applyFreeOpp(target);setStatus('🤖🔓 KI gibt Felder von <strong>'+PLAYER_NAMES[target]+'</strong> frei!');setTimeout(callback,900);return;}
+  if(cardId==='swap'){applySwap(target);setStatus('🤖🔄 KI tauscht Felder mit <strong>'+PLAYER_NAMES[target]+'</strong>!');setTimeout(callback,900);return;}
+  if(cardId==='reserve'){
+    var free=[];for(var r=0;r<rows;r++)for(var c=0;c<cols;c++)if(grid[r][c]===-1&&!blockedGrid[r][c])free.push({r:r,c:c});
+    var groups=findAllGroups(4,free);
+    if(groups.length>0){var g=groups[Math.floor(Math.random()*Math.min(3,groups.length))];g.forEach(function(pos){reserveGrid[pos.r][pos.c]=true;});reserveOwner=p;reserveRoundsLeft=2;renderBoard();renderStatusBadges();}
+    setStatus('🤖⚔️ KI setzt Reservezone!');setTimeout(callback,900);return;
+  }
+  callback();
+}
+
+function doAiTurn(rolledValue){
+  var thinkTime=aiLevel==='easy'?500:aiLevel==='medium'?800:1200;
+  setStatus('<span class="thinking-dots">🤖 KI denkt<span>.</span><span>.</span><span>.</span></span>');
+  setTimeout(function(){
+    var placement=aiChoosePlacement(rolledValue);
+    if(!placement){hasRolled=false;setStatus('🤖 KI – kein Platz. Übersprungen.');if(!checkGameOver())setTimeout(advanceTurn,1000);return;}
+    animateAiPlacement(placement,0,rolledValue);
+  },thinkTime);
+}
+
+function animateAiPlacementWithCallback(cells,idx,total,finalCallback){
+  if(idx>=cells.length){
+    scores[currentPlayer]+=total;renderPlayers();hasRolled=false;
+    cells.forEach(function(s){var el=document.querySelector('[data-r="'+s.r+'"][data-c="'+s.c+'"]');if(el)el.classList.add('highlight');});
+    if(!checkGameOver())setTimeout(finalCallback,500);return;
+  }
+  grid[cells[idx].r][cells[idx].c]=currentPlayer+1;renderBoard();
+  setTimeout(function(){animateAiPlacementWithCallback(cells,idx+1,total,finalCallback);},150);
+}
+
+function animateAiPlacement(cells,idx,total){
+  if(idx>=cells.length){
+    scores[currentPlayer]+=total;renderPlayers();hasRolled=false;
+    cells.forEach(function(s){var el=document.querySelector('[data-r="'+s.r+'"][data-c="'+s.c+'"]');if(el)el.classList.add('highlight');});
+    // check events on placed cells – AI handles them autonomously
+    var evCell=null;
+    for(var k=0;k<cells.length;k++){
+      if(eventGrid[cells[k].r][cells[k].c]){evCell=cells[k];break;}
+    }
+    if(evCell){
+      var evId=eventGrid[evCell.r][evCell.c];eventGrid[evCell.r][evCell.c]=null;
+      var ev=EVENTS.find(function(e){return e.id===evId;});
+      if(ev){
+        setStatus('🤖 Ereignisfeld: <strong>'+ev.icon+' '+ev.title+'</strong>');
+        setTimeout(function(){aiApplyEvent(ev,function(){if(!checkGameOver())advanceTurn();});},600);
+        return;
+      }
+    }
+    setStatus('🤖 KI hat <strong>'+total+'</strong> Felder gefüllt!');
+    if(!checkGameOver())setTimeout(advanceTurn,800);return;
+  }
+  grid[cells[idx].r][cells[idx].c]=currentPlayer+1;renderBoard();
+  setTimeout(function(){animateAiPlacement(cells,idx+1,total);},160);
+}
+
+function aiChoosePlacement(n){
+  var free=[];for(var r=0;r<rows;r++)for(var c=0;c<cols;c++)if(grid[r][c]===-1&&!blockedGrid[r][c]&&(!reserveGrid[r][c]||reserveOwner===currentPlayer))free.push({r:r,c:c});
+  if(free.length<n)return null;
+  var candidates=findAllGroups(n,free);if(!candidates.length)return null;
+  if(aiLevel==='easy')return candidates[Math.floor(Math.random()*candidates.length)];
+  return scoreCandidates(candidates,currentPlayer+1,aiLevel==='medium'?0.7:0.5);
+}
+function findAllGroups(n,freeCells){
+  var results=[];var freeSet=new Set(freeCells.map(function(f){return f.r+','+f.c;}));
+  var seeds=freeCells.length>80?freeCells.filter(function(_,i){return i%4===0;}):freeCells;
+  seeds.forEach(function(seed){var g=growGroups(seed,n,freeSet);g.forEach(function(x){results.push(x);});});
+  var seen=new Set();
+  return results.filter(function(g){var key=g.map(function(c){return c.r+','+c.c;}).sort().join('|');if(seen.has(key))return false;seen.add(key);return true;});
+}
+function growGroups(seed,n,freeSet){
+  var dirs=[{r:-1,c:0},{r:1,c:0},{r:0,c:-1},{r:0,c:1}];
+  var visited=new Set([seed.r+','+seed.c]);var queue=[{r:seed.r,c:seed.c}];var group=[{r:seed.r,c:seed.c}];
+  while(group.length<n&&queue.length){var cur=queue.shift();for(var i=0;i<dirs.length;i++){var nr=cur.r+dirs[i].r,nc=cur.c+dirs[i].c,key=nr+','+nc;if(!visited.has(key)&&freeSet.has(key)){visited.add(key);group.push({r:nr,c:nc});queue.push({r:nr,c:nc});if(group.length===n)return[group];}}}
+  return group.length===n?[group]:[];
+}
+function scoreCandidates(candidates,playerVal,ownWeight){
+  var dirs=[{r:-1,c:0},{r:1,c:0},{r:0,c:-1},{r:0,c:1}];var best=null,bestScore=-Infinity;
+  candidates.forEach(function(group){var ownAdj=0,oppAdj=0;group.forEach(function(cell){dirs.forEach(function(d){var nr=cell.r+d.r,nc=cell.c+d.c;if(nr<0||nr>=rows||nc<0||nc>=cols)return;var v=grid[nr][nc];if(v===playerVal)ownAdj++;else if(v>0&&v!==playerVal)oppAdj++;});});var score=ownWeight*ownAdj-(1-ownWeight)*oppAdj+Math.random()*0.5;if(score>bestScore){bestScore=score;best=group;}});
+  return best;
+}
+
+// ═══════════════════════════════════════════════════════
+// SETTINGS
+// ═══════════════════════════════════════════════════════
+function setSize(s,btn){
+  currentSize=s;
+  document.querySelectorAll('.diff-btn').forEach(function(b){b.classList.remove('active');});
+  if(btn)btn.classList.add('active');
+  newGame(false);
+}
+function setPlayers(n){
+  numPlayers=n;
+  ['p2btn','p3btn','p4btn'].forEach(function(id){var el=document.getElementById(id);if(el)el.classList.remove('active');});
+  var a=document.getElementById('p'+n+'btn');if(a)a.classList.add('active');
+  newGame(false);
+}
+function toggleAI(checked){aiEnabled=checked;var wrap=document.getElementById('ai-level-wrap');if(wrap){wrap.style.opacity=checked?'1':'0.4';wrap.style.pointerEvents=checked?'auto':'none';}newGame(false);}
+function setAiLevel(level){aiLevel=level;['easy','medium','hard'].forEach(function(l){var el=document.getElementById('ai-'+l);if(el)el.classList.remove('active');});var el=document.getElementById('ai-'+level);if(el)el.classList.add('active');}
+function shuffleArr(arr){for(var i=arr.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=arr[i];arr[i]=arr[j];arr[j]=t;}}
+function handleTargetClick(r,c,v){}
+
+// ═══════════════════════════════════════════════════════
+// START
+// ═══════════════════════════════════════════════════════
+newGame(false);
+</script>
+
+<!-- PWA: Service Worker Registration -->
+<script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('sw.js').then(function(reg){
+      console.log('SW registered:', reg.scope);
+    }).catch(function(err){
+      console.log('SW registration failed:', err);
+    });
+  });
+}
+</script>
+</body>
+</html>

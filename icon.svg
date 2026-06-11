@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Background -->
+  <rect width="512" height="512" rx="96" fill="#5C3D2E"/>
+  <!-- Board felt -->
+  <rect x="64" y="80" width="384" height="352" rx="24" fill="#2D4A3E"/>
+  <!-- Grid cells - player colors -->
+  <rect x="90" y="106" width="60" height="60" rx="8" fill="#E05A2B"/>
+  <rect x="158" y="106" width="60" height="60" rx="8" fill="#E05A2B"/>
+  <rect x="226" y="106" width="60" height="60" rx="8" fill="#3B82C4"/>
+  <rect x="294" y="106" width="60" height="60" rx="8" fill="#3B82C4"/>
+  <rect x="362" y="106" width="60" height="60" rx="8" fill="#4A6B5C"/>
+  <rect x="90" y="174" width="60" height="60" rx="8" fill="#E05A2B"/>
+  <rect x="158" y="174" width="60" height="60" rx="8" fill="#4A6B5C"/>
+  <rect x="226" y="174" width="60" height="60" rx="8" fill="#3B82C4"/>
+  <rect x="294" y="174" width="60" height="60" rx="8" fill="#3B82C4"/>
+  <rect x="362" y="174" width="60" height="60" rx="8" fill="#2EAA5E"/>
+  <rect x="90" y="242" width="60" height="60" rx="8" fill="#4A6B5C"/>
+  <rect x="158" y="242" width="60" height="60" rx="8" fill="#4A6B5C"/>
+  <rect x="226" y="242" width="60" height="60" rx="8" fill="#2EAA5E"/>
+  <rect x="294" y="242" width="60" height="60" rx="8" fill="#2EAA5E"/>
+  <rect x="362" y="242" width="60" height="60" rx="8" fill="#2EAA5E"/>
+  <rect x="90" y="310" width="60" height="60" rx="8" fill="#4A6B5C"/>
+  <rect x="158" y="310" width="60" height="60" rx="8" fill="#4A6B5C"/>
+  <rect x="226" y="310" width="60" height="60" rx="8" fill="#4A6B5C"/>
+  <rect x="294" y="310" width="60" height="60" rx="8" fill="#C44BBF"/>
+  <rect x="362" y="310" width="60" height="60" rx="8" fill="#C44BBF"/>
+  <!-- Dice overlay -->
+  <rect x="296" y="296" width="152" height="152" rx="24" fill="#F5ECD7" opacity="0.95"/>
+  <circle cx="340" cy="336" r="12" fill="#5C3D2E"/>
+  <circle cx="404" cy="336" r="12" fill="#5C3D2E"/>
+  <circle cx="372" cy="372" r="12" fill="#5C3D2E"/>
+  <circle cx="340" cy="408" r="12" fill="#5C3D2E"/>
+  <circle cx="404" cy="408" r="12" fill="#5C3D2E"/>
+</svg>
